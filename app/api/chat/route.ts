@@ -32,17 +32,47 @@ If asked about the CSV data, always ground your answer in the actual data provid
 If no CSV is loaded and the question is about data analysis, suggest the user upload a CSV first.
 `;
 
+const MAX_MESSAGES = 40;
+const MAX_CONTENT_CHARS = 20_000;
+const MAX_CSV_CHARS = 30_000;
+
 export async function POST(req: NextRequest) {
   try {
-    const { messages, csvContext } = await req.json();
-
     const apiKey = req.headers.get("x-api-key") || process.env.ANTHROPIC_API_KEY || "";
     if (!apiKey) {
       return NextResponse.json({ error: "No API key provided. Enter your Anthropic API key in the sidebar." }, { status: 401 });
     }
 
-    const systemPrompt = csvContext
-      ? `${PORTFOLIO_CONTEXT}\n\n--- LOADED CSV DATA ---\n${csvContext}\n--- END CSV DATA ---\n\nThe user has uploaded a CSV. Use this data to answer their questions precisely.`
+    const body = await req.json();
+    const { messages, csvContext } = body;
+
+    if (!Array.isArray(messages)) {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+
+    // Validate and sanitize messages
+    const sanitized = messages
+      .slice(-MAX_MESSAGES)
+      .filter((m: unknown) => {
+        if (typeof m !== "object" || m === null) return false;
+        const msg = m as Record<string, unknown>;
+        return (msg.role === "user" || msg.role === "assistant") && typeof msg.content === "string";
+      })
+      .map((m: { role: string; content: string }) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content.slice(0, MAX_CONTENT_CHARS),
+      }));
+
+    if (sanitized.length === 0) {
+      return NextResponse.json({ error: "No valid messages." }, { status: 400 });
+    }
+
+    const safeContext = typeof csvContext === "string"
+      ? csvContext.slice(0, MAX_CSV_CHARS)
+      : null;
+
+    const systemPrompt = safeContext
+      ? `${PORTFOLIO_CONTEXT}\n\n--- LOADED CSV DATA ---\n${safeContext}\n--- END CSV DATA ---\n\nThe user has uploaded a CSV. Use this data to answer their questions precisely.`
       : PORTFOLIO_CONTEXT;
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -56,10 +86,7 @@ export async function POST(req: NextRequest) {
         model: "claude-sonnet-4-6",
         max_tokens: 1024,
         system: systemPrompt,
-        messages: messages.map((m: { role: string; content: string }) => ({
-          role: m.role,
-          content: m.content,
-        })),
+        messages: sanitized,
       }),
     });
 

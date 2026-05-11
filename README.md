@@ -11,7 +11,7 @@
 
 ## 📊 Live Demo
 
-**[→ View Live on Vercel](https://data-assistant-matteo.vercel.app)**
+**[→ View Live on Vercel](https://data-assistant.vercel.app)**
 
 ---
 
