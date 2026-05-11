@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "edge";
 
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_MODEL   = "llama-3.3-70b-versatile";
+
 const PORTFOLIO_CONTEXT = `
 You are a Data Assistant built by Matteo Aslam, a Data & Business Analyst based in Rome, Italy.
 You have two modes:
@@ -38,9 +41,9 @@ const MAX_CSV_CHARS = 30_000;
 
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = req.headers.get("x-api-key") || process.env.ANTHROPIC_API_KEY || "";
-    if (!apiKey) {
-      return NextResponse.json({ error: "No API key provided. Enter your Anthropic API key in the sidebar." }, { status: 401 });
+    const groqKey = process.env.GROQ_API_KEY ?? "";
+    if (!groqKey) {
+      return NextResponse.json({ error: "Service temporarily unavailable." }, { status: 503 });
     }
 
     const body = await req.json();
@@ -75,18 +78,19 @@ export async function POST(req: NextRequest) {
       ? `${PORTFOLIO_CONTEXT}\n\n--- LOADED CSV DATA ---\n${safeContext}\n--- END CSV DATA ---\n\nThe user has uploaded a CSV. Use this data to answer their questions precisely.`
       : PORTFOLIO_CONTEXT;
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+    const response = await fetch(GROQ_API_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
+        "Authorization": `Bearer ${groqKey}`,
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-6",
+        model: GROQ_MODEL,
         max_tokens: 1024,
-        system: systemPrompt,
-        messages: sanitized,
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...sanitized,
+        ],
       }),
     });
 
@@ -96,7 +100,7 @@ export async function POST(req: NextRequest) {
     }
 
     const data = await response.json();
-    const text = data.content?.find((b: any) => b.type === "text")?.text ?? "";
+    const text = data.choices?.[0]?.message?.content ?? "";
     return NextResponse.json({ reply: text });
 
   } catch (e: any) {

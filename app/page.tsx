@@ -74,8 +74,6 @@ export default function DataAssistant() {
   const [csvMeta,    setCsvMeta]    = useState<CsvMeta | null>(null);
   const [csvContext, setCsvContext] = useState<string | null>(null);
   const [activeTab,  setActiveTab]  = useState<TabId>("chat");
-  const [apiKey,     setApiKey]     = useState("");
-  const [showKey,    setShowKey]    = useState(false);
   const [dragOver,   setDragOver]   = useState(false);
   const bottomRef  = useRef<HTMLDivElement>(null);
   const fileRef    = useRef<HTMLInputElement>(null);
@@ -158,12 +156,9 @@ export default function DataAssistant() {
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(apiKey ? { "x-api-key": apiKey } : {}),
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: updated.map(m=>({ role:m.role, content:m.content })),
+          messages: updated.map(m => ({ role: m.role, content: m.content })),
           csvContext: csvContext ?? null,
         }),
       });
@@ -197,7 +192,7 @@ export default function DataAssistant() {
               📄 {csvMeta.filename} · {csvMeta.rows.toLocaleString()} rows
             </span>
           )}
-          <span style={{ background:`${PURPLE}18`, border:`1px solid ${PURPLE}40`, borderRadius:6, padding:"2px 10px", fontSize:11, color:PURPLE }}>Claude Sonnet</span>
+          <span style={{ background:`${PURPLE}18`, border:`1px solid ${PURPLE}40`, borderRadius:6, padding:"2px 10px", fontSize:11, color:PURPLE }}>Llama 3.3 · Groq</span>
         </div>
       </header>
 
@@ -283,22 +278,12 @@ export default function DataAssistant() {
             )}
           </div>
 
-          {/* API Key input */}
+          {/* Footer info */}
           <div style={{ padding:12, borderTop:`1px solid ${BORDER}` }}>
-            <p style={{ color:MUTED, fontSize:10, margin:"0 0 6px", letterSpacing:"0.06em", textTransform:"uppercase" }}>Anthropic API Key</p>
-            <div style={{ display:"flex", gap:6 }}>
-              <input
-                type={showKey?"text":"password"}
-                placeholder="sk-ant-..."
-                value={apiKey}
-                onChange={e=>setApiKey(e.target.value)}
-                style={{ flex:1, background:"#0A0A18", border:`1px solid ${BORDER}`, borderRadius:6, padding:"6px 8px", color:WHITE, fontSize:11, outline:"none" }}
-              />
-              <button onClick={()=>setShowKey(!showKey)} style={{ background:CARD, border:`1px solid ${BORDER}`, borderRadius:6, padding:"4px 8px", color:MUTED, fontSize:11, cursor:"pointer" }}>
-                {showKey?"🙈":"👁"}
-              </button>
-            </div>
-            <p style={{ color:MUTED, fontSize:9, margin:"4px 0 0", lineHeight:1.4 }}>Key is stored in memory only. Never sent anywhere except Anthropic.</p>
+            <p style={{ color:MUTED, fontSize:10, margin:0, lineHeight:1.6, textAlign:"center" }}>
+              Powered by <span style={{ color:PURPLE }}>Llama 3.3 70B</span> via Groq<br/>
+              No data stored · CSV parsed in browser
+            </p>
           </div>
         </aside>
 
